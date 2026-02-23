@@ -2,6 +2,8 @@
 
 Display JavaScript console.log output inline next to your code - **no debugging required!**
 
+[![Made with GitHub Copilot](https://img.shields.io/badge/Made%20with-GitHub%20Copilot-0F6ABC?style=flat&logo=github-copilot)](https://github.com/features/copilot)  [![Made with Amazon Q](https://img.shields.io/badge/Made%20with-Amazon%20Q-7B61FF?style=flat&logo=amazon-aws)](https://aws.amazon.com/)
+
 ## ✨ Features
 
 - **Real-time execution**: Runs your code automatically on save
@@ -17,6 +19,8 @@ Display JavaScript console.log output inline next to your code - **no debugging 
 ## 🚀 Quick Start
 
 1. **Install the extension**
+  - From VSIX: run `code --install-extension console-pulse-1.0.0.vsix`
+  - From Marketplace: search for "ConsolePulse"
 2. **Open any JavaScript file**
 3. **Add console.log statements**
 4. **Save the file** (Ctrl+S or Cmd+S)
@@ -67,6 +71,8 @@ setTimeout(() => {
 ### Supported Languages
 - JavaScript (.js)
 - TypeScript (.ts)
+ 
+Note: JSX/TSX (`.jsx` / `.tsx`) are not executed by default. They can be supported by transpiling to JS; 
 
 ## ⚙️ Extension Settings
 
@@ -83,6 +89,19 @@ Configure in VS Code settings (Ctrl+,):
   // Display style: "after" or "hover"
   "consolePulse.decorationStyle": "after"
 }
+```
+
+Added setting:
+
+```json
+{
+  // Maximum execution time for instrumented code in milliseconds
+  "consolePulse.timeout": 30000
+}
+
+Developer notes:
+- The extension now activates on the `ConsolePulse: Run File` command and when a JavaScript/TypeScript file is opened (reduces startup cost compared to full activation on launch).
+- Contributor guide: see `CONTRIBUTING.md` for how to build, run tests, and package a VSIX.
 ```
 
 ## 🎮 Commands

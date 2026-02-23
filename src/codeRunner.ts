@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { spawn } from 'child_process';
 import * as path from 'path';
 import { DecorationManager } from './decorationManager';
+import { getInstrumentationHeader } from './instrumentationTemplate';
 
 interface ConsoleOutput {
     line: number;
@@ -27,11 +28,13 @@ export class CodeRunner {
 
         this.decorationManager.clearFile(document.uri.fsPath);
 
+        const configuredTimeout = vscode.workspace.getConfiguration('consolePulse').get<number>('timeout', 30000) || 30000;
+
         const code = this.instrumentCode(document.getText());
         const tempFile = await this.createTempFile(code);
 
         try {
-            const outputs = await this.executeCode(tempFile);
+            const outputs = await this.executeCode(tempFile, configuredTimeout, document.uri.fsPath);
             this.displayOutputs(document.uri.fsPath, outputs);
         } catch (error: any) {
             vscode.window.showErrorMessage(`ConsolePulse: ${error.message}`);
@@ -60,42 +63,7 @@ export class CodeRunner {
         const lines = code.split('\n');
         const instrumented: string[] = [];
 
-        instrumented.push(`const __consolePulse = {
-    outputs: [],
-    log: function(line, ...args) {
-        this.outputs.push({ line, type: 'log', message: args.map(a => this.stringify(a)).join(' ') });
-        console.log(...args);
-    },
-    error: function(line, ...args) {
-        this.outputs.push({ line, type: 'error', message: args.map(a => this.stringify(a)).join(' ') });
-        console.error(...args);
-    },
-    warn: function(line, ...args) {
-        this.outputs.push({ line, type: 'warn', message: args.map(a => this.stringify(a)).join(' ') });
-        console.warn(...args);
-    },
-    stringify: function(obj) {
-        try {
-            if (obj === null) return 'null';
-            if (obj === undefined) return 'undefined';
-            if (typeof obj === 'object') return JSON.stringify(obj);
-            return String(obj);
-        } catch {
-            return String(obj);
-        }
-    },
-    finish: function() {
-        console.log('__CONSOLE_PULSE_OUTPUT__');
-        console.log(JSON.stringify(this.outputs));
-    }
-};
-
-// Wait for async operations to complete
-setTimeout(() => {
-    __consolePulse.finish();
-    process.exit(0);
-}, 2000);
-`);
+        instrumented.push(getInstrumentationHeader());
 
         lines.forEach((line, index) => {
             const lineNum = index + 1;
@@ -119,12 +87,24 @@ setTimeout(() => {
         return tmpFile;
     }
 
-    private executeCode(filePath: string): Promise<ConsoleOutput[]> {
+    private executeCode(filePath: string, configuredTimeout: number, originalFilePath: string): Promise<ConsoleOutput[]> {
         return new Promise((resolve, reject) => {
+            const timeoutMs = configuredTimeout;
+            const killTimeoutMs = timeoutMs + 2000;
+
+            // If there's an existing running process for this source file, kill it
+            const existing = this.runningProcesses.get(originalFilePath);
+            if (existing && existing.proc) {
+                try { existing.proc.kill(); } catch {}
+                try { require('fs').unlink(existing.tmpFile, () => {}); } catch {}
+                this.runningProcesses.delete(originalFilePath);
+            }
+
             const nodeProcess = spawn('node', [filePath], {
-                timeout: 20000, // Increased to 30s for API calls
-                env: { ...process.env }
+                env: { ...process.env, CONSOLE_PULSE_TIMEOUT: String(timeoutMs) }
             });
+
+            this.runningProcesses.set(originalFilePath, { proc: nodeProcess, tmpFile: filePath });
 
             let stdout = '';
             let stderr = '';
@@ -132,9 +112,11 @@ setTimeout(() => {
 
             const timeout = setTimeout(() => {
                 killed = true;
-                nodeProcess.kill();
-                reject(new Error('Code execution timeout (30s)'));
-            }, 20000);
+                try { nodeProcess.kill(); } catch {}
+                // Use seconds in message for readability
+                this.runningProcesses.delete(originalFilePath);
+                reject(new Error(`Code execution timeout (${Math.ceil(killTimeoutMs/1000)}s)`));
+            }, killTimeoutMs);
 
             nodeProcess.stdout.on('data', (data) => {
                 stdout += data.toString();
@@ -153,9 +135,22 @@ setTimeout(() => {
 
                 try {
                     const marker = '__CONSOLE_PULSE_OUTPUT__';
-                    if (stdout.includes(marker)) {
-                        const jsonStart = stdout.indexOf(marker) + marker.length;
-                        const jsonStr = stdout.substring(jsonStart).trim();
+                    const idx = stdout.lastIndexOf(marker);
+                    if (idx !== -1) {
+                        const after = stdout.substring(idx + marker.length);
+                        // Find first JSON bracket
+                        const firstArray = after.indexOf('[');
+                        const firstObj = after.indexOf('{');
+                        let jsonStart = -1;
+                        if (firstArray === -1) jsonStart = firstObj;
+                        else if (firstObj === -1) jsonStart = firstArray;
+                        else jsonStart = Math.min(firstArray, firstObj);
+
+                        if (jsonStart === -1) {
+                            throw new Error('No JSON found after marker');
+                        }
+
+                        const jsonStr = after.substring(jsonStart).trim();
                         const outputs = JSON.parse(jsonStr);
                         resolve(outputs);
                     } else if (stderr) {
@@ -165,13 +160,16 @@ setTimeout(() => {
                     }
                 } catch (error) {
                     reject(new Error('Failed to parse output'));
+                } finally {
+                    require('fs').unlink(filePath, () => {});
+                    this.runningProcesses.delete(originalFilePath);
                 }
-
-                require('fs').unlink(filePath, () => {});
             });
 
             nodeProcess.on('error', (error) => {
                 clearTimeout(timeout);
+                require('fs').unlink(filePath, () => {});
+                this.runningProcesses.delete(originalFilePath);
                 reject(error);
             });
         });

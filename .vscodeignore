@@ -1,0 +1,7 @@
+src/
+test/
+.github/
+*.map
+.gitignore
+test.js
+*** End Patch

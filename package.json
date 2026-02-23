@@ -28,7 +28,9 @@
     "Other"
   ],
   "activationEvents": [
-    "*"
+    "onCommand:console-pulse.run",
+    "onLanguage:javascript",
+    "onLanguage:typescript"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -60,6 +62,11 @@
           "default": "after",
           "enum": ["after", "hover"],
           "description": "How to display console output"
+        },
+        "consolePulse.timeout": {
+          "type": "number",
+          "default": 30000,
+          "description": "Maximum execution time for the instrumented code (milliseconds)"
         }
       }
     }
@@ -69,8 +76,17 @@
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "pretest": "npm run compile && npm run lint",
-    "lint": "eslint src --ext ts"
+    "lint": "eslint src --ext ts",
+    "integration-test": "node test/run_integration.js",
+    "test:unit": "npm run compile && node test/unit_instrumentation.js"
   },
+  "files": [
+    "out/**",
+    "package.json",
+    "README.md",
+    "LICENSE",
+    "icon.png"
+  ],
   "devDependencies": {
     "@types/vscode": "^1.74.0",
     "@types/node": "16.x",
