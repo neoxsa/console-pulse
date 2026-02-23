@@ -1,0 +1,82 @@
+{
+  "name": "console-pulse",
+  "displayName": "ConsolePulse",
+  "description": "Display console.log output and runtime errors inline next to your code",
+  "version": "1.0.0",
+  "publisher": "neoxsa",
+  "license": "MIT",
+  "icon": "icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/neoxsa/console-pulse"
+  },
+  "keywords": [
+    "console",
+    "log",
+    "inline",
+    "output",
+    "javascript",
+    "typescript",
+    "debugging",
+    "console.log"
+  ],
+  "engines": {
+    "vscode": "^1.74.0"
+  },
+  "categories": [
+    "Debuggers",
+    "Other"
+  ],
+  "activationEvents": [
+    "*"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "console-pulse.run",
+        "title": "ConsolePulse: Run File"
+      },
+      {
+        "command": "console-pulse.clear",
+        "title": "ConsolePulse: Clear Output"
+      }
+    ],
+    "configuration": {
+      "title": "ConsolePulse",
+      "properties": {
+        "consolePulse.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable inline console output display"
+        },
+        "consolePulse.runOnSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically run file on save"
+        },
+        "consolePulse.decorationStyle": {
+          "type": "string",
+          "default": "after",
+          "enum": ["after", "hover"],
+          "description": "How to display console output"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "pretest": "npm run compile && npm run lint",
+    "lint": "eslint src --ext ts"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.74.0",
+    "@types/node": "16.x",
+    "@typescript-eslint/eslint-plugin": "^5.45.0",
+    "@typescript-eslint/parser": "^5.45.0",
+    "eslint": "^8.28.0",
+    "typescript": "^4.9.3"
+  }
+}
